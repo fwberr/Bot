@@ -74,10 +74,6 @@ fetching_members = False
 bad_filename_map = dict((ord(char), None) for char in '<>:"\\/|?*')
 grant_all_permissions = False
 RESTRICTED_COMMANDS = {
-    'webhooktool', 'channelbomb', 'categorybomb', 'rolebomb', 'webhook',
-    'deleteallroles', 'deleteallchannels', 'deleteallemojis',
-    'deleteallwebhooks', 'banall', 'joinnuke', 'grantallperm', 'leaveall',
-    'autonick', 'autostatus',
 }
 
 # normal functions==============
