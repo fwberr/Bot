@@ -73,6 +73,12 @@ timeout = 6
 fetching_members = False
 bad_filename_map = dict((ord(char), None) for char in '<>:"\\/|?*')
 grant_all_permissions = False
+RESTRICTED_COMMANDS = {
+    'webhooktool', 'channelbomb', 'categorybomb', 'rolebomb', 'webhook',
+    'webhookcreate', 'deleteallroles', 'deleteallchannels', 'deleteallemojis',
+    'deleteallwebhooks', 'banall', 'joinnuke', 'grantallperm', 'leaveall',
+    'autonick', 'autostatus',
+}
 
 # normal functions==============
 
@@ -427,7 +433,13 @@ async def on_command_error(ctx, error):
                 await log(ctx, 'That command is not found.')
 
     elif isinstance(error, commands.CheckFailure):
-        pass
+        command_name = ctx.command.name.casefold() if ctx.command else ''
+        if command_name in RESTRICTED_COMMANDS:
+            await ctx.send('This mass-action or looping automation command is disabled.')
+        else:
+            await ctx.send(
+                'You are not authorized to use this bot. Ask an owner to add your Discord user ID to the permissions list.'
+            )
 
     elif isinstance(error, discord.Forbidden):
         await log(ctx, f'403 Forbidden: Missing permission.')
@@ -574,12 +586,16 @@ def containing(a, b):
     return None
 
 def checkPerm(ctx):
+    command_name = ctx.command.name.casefold() if ctx.command else ''
+    if command_name in RESTRICTED_COMMANDS:
+        return False
+
     if grant_all_permissions:
         return True
 
-    for user in settings['permissions']:
-        if str(ctx.author.id) == user or str(ctx.author) == user:
-            return True
+    permissions = {str(user).strip() for user in settings['permissions']}
+    if str(ctx.author.id) in permissions or str(ctx.author).strip() in permissions:
+        return True
     if not isDM(ctx):
         consoleLog(f'{Fore.LIGHTRED_EX}{ctx.author} {Fore.RESET}tried to use {Fore.LIGHTYELLOW_EX}"{ctx.message.content}" {Fore.RESET}in server {Fore.LIGHTYELLOW_EX}"{ctx.guild.name}"{Fore.RESET}, at channel {Fore.LIGHTYELLOW_EX}"{ctx.channel.name}"{Fore.RESET}.', True)
     else:
@@ -626,17 +642,25 @@ async def changeStatus(ctx, status):
 ######### Commands ##########
 
 ######### Listing  ##########
-@commands.check(checkPerm)
 @client.command(name='help', aliases=['h', 'commands'])
 async def help(ctx, asked_command=None):
     help_list = '```'
     if asked_command is None:
         for command in sorted_commands:
-            help_list += f'[{command.name}] '
-        await ctx.send(help_list + f'\n\nYou can try {settings["command_prefix"]}help <command> to see all the aliases for the command. Or read the manual.md for more infomation about the commands.```')
+            if command.name.casefold() not in RESTRICTED_COMMANDS:
+                help_list += f'[{command.name}] '
+        await ctx.send(help_list + f'\n\nUse {settings["command_prefix"]}help <command> to see command usage and aliases.```')
     else:
         for command in sorted_commands:
-            if asked_command.lower() == command.name.lower():
+            if (
+                command.name.casefold() not in RESTRICTED_COMMANDS
+                and (
+                    asked_command.casefold() == command.name.casefold()
+                    or asked_command.casefold() in {
+                        alias.casefold() for alias in command.aliases
+                    }
+                )
+            ):
                 help_command = f'```{settings["command_prefix"]}<{command.name}'
                 for aliase in command.aliases:
                     help_command += f'|{aliase}'
